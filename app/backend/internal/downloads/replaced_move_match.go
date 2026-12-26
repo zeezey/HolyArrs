@@ -369,12 +369,18 @@ func torrentMediaFiles(j Job) []File {
 	var out []File
 	for _, f := range j.Files {
 		base := strings.ToLower(path.Base(strings.ReplaceAll(f.Name, `\`, "/")))
-		if !isMediaExt(base) || strings.Contains(base, "sample") {
+		if !isMediaExt(base) || sampleClip(base, f.Size) {
 			continue
 		}
 		out = append(out, f)
 	}
 	return out
+}
+
+// sampleClip says a torrent's file, by its lower-case base name, is a sample
+// clip and not a video that only has the word in its title.
+func sampleClip(base string, size int64) bool {
+	return size < mediafiles.SampleBelow && strings.Contains(base, "sample")
 }
 
 func isMediaExt(name string) bool {

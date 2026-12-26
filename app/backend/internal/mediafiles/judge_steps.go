@@ -113,7 +113,7 @@ func (v *Verdict) safety(rel ReleaseFacts, rules PickRulesBody, step string, set
 	if p.Has("password_hint") {
 		v.add("hard", "safety:password_protected", "fail", "archive needs a password", 0)
 	}
-	if p.Has("sample") && (rel.Size == 0 || rel.Size < 150<<20) {
+	if p.Has("sample") && (rel.Size == 0 || rel.Size < SampleBelow) {
 		v.add("hard", "safety:sample", "fail", "is a sample", 0)
 	}
 	if p.Has("extras") {
