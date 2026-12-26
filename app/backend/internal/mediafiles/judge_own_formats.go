@@ -40,8 +40,10 @@ const specTimeout = 50 * time.Millisecond
 // 101), so the bound leaves them room to grow; a group test only reads
 // the group, so a long list stays cheap (BenchmarkBigGroupList). For the
 // same reason a release group pattern may be longer than the others: it
-// is one long list of names, matched against the few characters of the
-// group only (BenchmarkLongPattern).
+// is one long list of names, matched against the parsed group only, not
+// the whole name. The group is usually one short word, but a leading
+// [bracket] becomes the group and the parser does not bound its length
+// (BenchmarkLookbehindPattern).
 const (
 	SpecMaxPattern      = 1000
 	SpecMaxGroupPattern = 2000

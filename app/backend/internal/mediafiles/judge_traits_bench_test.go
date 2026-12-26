@@ -3,6 +3,7 @@ package mediafiles
 import (
 	"fmt"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -192,6 +193,51 @@ func BenchmarkLongPattern(b *testing.B) {
 				b.ReportMetric(float64(after.HeapAlloc-before.HeapAlloc)/n, "retained-B")
 				runtime.KeepAlive(keep)
 			})
+		}
+	}
+}
+
+// BenchmarkLookbehindPattern is the shape Dictionarry's group tiers use, a
+// list behind a lookbehind for a separator, run as a group test runs it:
+// against the parsed group only. miss and last are ordinary groups. prefix
+// is the slow case: a long leading [bracket], which the parser reads as
+// the group, where every word starts like each listed name.
+func BenchmarkLookbehindPattern(b *testing.B) {
+	// A leading bracket of about size bytes, as the parser reads it.
+	bracket := func(b *testing.B, size int) string {
+		text := strings.TrimSpace(strings.Repeat("Grp1 ", size/5))
+		g := releasename.Parse("["+text+"] Show - 01 (1080p).mkv", releasename.Hints{}).Group.Value
+		if g != text {
+			b.Fatalf("parsed group of %d bytes, want %d", len(g), len(text))
+		}
+		return g
+	}
+	for _, size := range []int{SpecMaxPattern, SpecMaxGroupPattern} {
+		list := groupList(size - 11)
+		pattern := `(?<=^|[\s.-])(` + list[len(`^(?:`):len(list)-len(`)$`)] + `)\b`
+		if len(pattern) != size {
+			b.Fatalf("pattern of %d bytes, want %d", len(pattern), size)
+		}
+		re, err := CompileSpecPattern("group", pattern)
+		if err != nil {
+			b.Fatal(err)
+		}
+		run := func(name string, want bool, groups ...string) {
+			b.Run(fmt.Sprintf("bytes=%d/%s", size, name), func(b *testing.B) {
+				i := 0
+				for b.Loop() {
+					ok, err := re.MatchString(groups[i%len(groups)])
+					if err != nil || ok != want {
+						b.Fatal(ok, err)
+					}
+					i++
+				}
+			})
+		}
+		run("miss", false, "NTb", "FLUX", "FraMeSToR", "SPARKS", "playWEB", "CtrlHD", "DON", "SubsPlease", "YTS", "HDHOME")
+		run("last", true, "LASTGRP")
+		for _, n := range []int{250, 1000, 4000, 16000} {
+			run(fmt.Sprintf("prefix=%d", n), false, bracket(b, n))
 		}
 	}
 }
