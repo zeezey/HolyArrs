@@ -26,7 +26,7 @@ Bring over the people who ask for titles, their limits and their open requests, 
 | --- | --- |
 | People | People, turned off until you invite them, as **members** with matching permissions and their weekly request limit. Passwords stay behind. |
 | Admins | Members who may request titles, unless you turn on **Keep as admin**. |
-| Separate permissions for movies and shows | Someone with both may request titles here. Someone with only one of them may not, and is listed as not moved. |
+| Separate permissions for movies and shows | Someone with both may request titles here. A member with only one of them may not, and it is listed as not moved. |
 | The owner | You, only if you turn on **This is me**. |
 | Waiting or approved requests | **Requests**, with the right person. They do not count against anyone's weekly limit. |
 

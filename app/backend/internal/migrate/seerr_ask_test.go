@@ -21,6 +21,7 @@ func TestSeerrSplitAskPermission(t *testing.T) {
 		{"movies only", []string{"REQUEST_MOVIE"}, false, "REQUEST_MOVIE"},
 		{"shows only", []string{"REQUEST_TV"}, false, "REQUEST_TV"},
 		{"admin who comes over as a member", []string{"ADMIN"}, true, ""},
+		{"admin with one half", []string{"ADMIN", "REQUEST_MOVIE"}, true, ""},
 		{"none", nil, false, ""},
 	} {
 		p := BuildPlan([]Input{{ID: 1, Snap: &Snapshot{Kind: Seerr, Users: []User{{SourceID: 5, Name: "Bo", Permissions: c.has}}}}}, Choices{})
