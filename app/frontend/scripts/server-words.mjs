@@ -107,6 +107,9 @@ const handLines = { 'Because you have {name}': 'suggest',
 	// library delete.go and deleteshows.go: why a file stays on disk.
 	...Object.fromEntries(['kept: files stay on disk unless you choose to delete them', 'kept: the Library folder is look-only; HolyArrs never deletes files there',
 		'kept: found on disk, not imported or adopted; HolyArrs never deletes it', 'kept: the file is not on disk', 'kept: it also holds {names}, which stays', 'not in the Library'].map((l) => [l, 'library'])),
+	// library formats_convert.go longPattern: why a format with a too long pattern is left out.
+	...Object.fromEntries(['a {n}-byte release group pattern (the limit is {limit})', 'a {n}-byte release title pattern (the limit is {limit})',
+		'a {n}-byte edition pattern (the limit is {limit})'].map((l) => [l, 'library'])),
 	// library adoptmusic.go: why an album folder or a track was left alone.
 	...Object.fromEntries(['no album of this artist fits this folder name; its files are left alone', 'the album folder matches no album', 'the album is left out by the album kinds',
 		'{name} is left out by the album kinds in Settings > Music, so its files are left alone', "the album's Pressings could not be read; the files are matched when adopted",

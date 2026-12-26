@@ -1,7 +1,7 @@
 package mediafiles
 
 import (
-	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strconv"
@@ -34,24 +34,38 @@ type ownSpec struct {
 const specTimeout = 50 * time.Millisecond
 
 // Limits on synced tests, so an imported trait cannot make judging slow:
-// patterns past SpecMaxPattern characters are refused, and a trait with
+// patterns past SpecPatternLimit bytes are refused, and a trait with
 // more than SpecMaxTests tests never matches. TRaSH's largest formats are
 // long release group lists (Anime LQ Groups has 137 tests, Radarr's LQ
 // 101), so the bound leaves them room to grow; a group test only reads
-// the group, so a long list stays cheap (BenchmarkBigGroupList).
+// the group, so a long list stays cheap (BenchmarkBigGroupList). For the
+// same reason a release group pattern may be longer than the others: it
+// is one long list of names, matched against the few characters of the
+// group only (BenchmarkLongPattern).
 const (
-	SpecMaxPattern = 1000
-	SpecMaxTests   = 250
+	SpecMaxPattern      = 1000
+	SpecMaxGroupPattern = 2000
+	SpecMaxTests        = 250
 )
+
+// SpecPatternLimit is the most bytes the pattern of a test of this kind
+// may hold.
+func SpecPatternLimit(kind string) int {
+	if kind == "group" {
+		return SpecMaxGroupPattern
+	}
+	return SpecMaxPattern
+}
 
 // ReleaseTypes are the values a release_type test takes.
 var ReleaseTypes = []string{"single", "multi", "season_pack"}
 
 // CompileSpecPattern reads a synced pattern the way the old apps do
-// (ignoring case; \d and \w take any script's digits and letters).
-func CompileSpecPattern(p string) (*regexp2.Regexp, error) {
-	if len(p) > SpecMaxPattern {
-		return nil, errors.New("the pattern is longer than 1000 characters")
+// (ignoring case; \d and \w take any script's digits and letters). kind is
+// the test's kind, which sets how long the pattern may be.
+func CompileSpecPattern(kind, p string) (*regexp2.Regexp, error) {
+	if limit := SpecPatternLimit(kind); len(p) > limit {
+		return nil, fmt.Errorf("the pattern is %d bytes long; the limit is %d", len(p), limit)
 	}
 	re, err := regexp2.Compile(p, regexp2.IgnoreCase)
 	if err != nil {
@@ -72,7 +86,7 @@ func compileSpecs(specs []OwnSpec) ([]ownSpec, bool) {
 		o := ownSpec{OwnSpec: s}
 		switch s.Kind {
 		case "name", "group", "edition":
-			re, err := CompileSpecPattern(s.Value)
+			re, err := CompileSpecPattern(s.Kind, s.Value)
 			if err != nil {
 				return nil, false
 			}

@@ -2,8 +2,11 @@ package mediafiles
 
 import (
 	"fmt"
+	"runtime"
 	"testing"
 	"time"
+
+	"github.com/dlclark/regexp2"
 
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/database"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/releasename"
@@ -128,4 +131,67 @@ func BenchmarkBigGroupList(b *testing.B) {
 		})
 	}
 	SetOwnTraits(nil)
+}
+
+// BenchmarkLongPattern: what a release group list at the old bound and at
+// the group bound costs. match runs it against the groups of typical
+// Release names (none in it, so every name in the list is tried, and the
+// last one, so the whole list is walked to a fit); compile is what reading
+// it costs once; retained-B is the memory one compiled list keeps.
+func BenchmarkLongPattern(b *testing.B) {
+	groups := []string{"NTb", "FLUX", "FraMeSToR", "SPARKS", "playWEB", "CtrlHD", "DON", "SubsPlease", "YTS", "HDHOME"}
+	for _, size := range []int{SpecMaxPattern, SpecMaxGroupPattern} {
+		// Anchored, and the unanchored word form many formats use.
+		anchored := groupList(size)
+		words := `\b(` + anchored[len(`^(?:`):len(anchored)-len(`)$`)] + `)\b`
+		for _, shape := range []struct{ name, pattern string }{{"anchored", anchored}, {"words", words}} {
+			re, err := CompileSpecPattern("group", shape.pattern)
+			if err != nil {
+				b.Fatal(err)
+			}
+			id := fmt.Sprintf("bytes=%d/%s", size, shape.name)
+			for _, in := range []struct {
+				name   string
+				groups []string
+				want   bool
+			}{{"miss", groups, false}, {"last", []string{"LASTGRP"}, true}} {
+				b.Run(id+"/match/"+in.name, func(b *testing.B) {
+					b.ReportAllocs()
+					i := 0
+					for b.Loop() {
+						ok, err := re.MatchString(in.groups[i%len(in.groups)])
+						if err != nil || ok != in.want {
+							b.Fatal(ok, err)
+						}
+						i++
+					}
+				})
+			}
+			b.Run(id+"/compile", func(b *testing.B) {
+				b.ReportAllocs()
+				for b.Loop() {
+					if _, err := CompileSpecPattern("group", shape.pattern); err != nil {
+						b.Fatal(err)
+					}
+				}
+			})
+			b.Run(id+"/retained", func(b *testing.B) {
+				const n = 500
+				var before, after runtime.MemStats
+				keep := make([]*regexp2.Regexp, n)
+				for b.Loop() {
+					clear(keep)
+					runtime.GC()
+					runtime.ReadMemStats(&before)
+					for i := range keep {
+						keep[i], _ = CompileSpecPattern("group", shape.pattern)
+					}
+					runtime.GC()
+					runtime.ReadMemStats(&after)
+				}
+				b.ReportMetric(float64(after.HeapAlloc-before.HeapAlloc)/n, "retained-B")
+				runtime.KeepAlive(keep)
+			})
+		}
+	}
 }

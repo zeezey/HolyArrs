@@ -78,6 +78,7 @@ No Profilarr? Bring the formats and profiles over once.
 | Limit | What happens |
 | --- | --- |
 | A format tests something HolyArrs cannot check | It is kept but becomes no trait. |
+| A release group pattern over 2,000 bytes, or a release title or edition pattern over 1,000 bytes | The format is kept but becomes no trait. The reason gives the pattern's length and the limit. |
 | More than 256 scored formats in one profile | Quality Rules hold at most 256 traits. The strongest scores are kept and the weakest are left out. |
 | Very large scores | Kept exactly, over the same range Sonarr and Radarr allow. |
 | Extra delay profiles | Kept and listed back, but they change nothing. Only the default one is used. |

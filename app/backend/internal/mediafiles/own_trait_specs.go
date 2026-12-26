@@ -58,7 +58,10 @@ func CheckOwnSpecs(specs []OwnSpec) ([]OwnSpec, error) {
 			if s.Value == "" {
 				return nil, fieldErr("specs", "Condition %d: give words or a pattern.", n)
 			}
-			if _, err := CompileSpecPattern(s.Value); err != nil {
+			if limit := SpecPatternLimit(s.Kind); len(s.Value) > limit {
+				return nil, fieldErr("specs", "Condition %d: the pattern is %d bytes long; the limit is %d.", n, len(s.Value), limit)
+			}
+			if _, err := CompileSpecPattern(s.Kind, s.Value); err != nil {
 				return nil, fieldErr("specs", "Condition %d: %s is not a pattern HolyArrs can read.", n, s.Value)
 			}
 		case "language":

@@ -382,3 +382,41 @@ func TestImportedRulesKeepManyFormats(t *testing.T) {
 		}
 	}
 }
+
+// TestImportPatternLimits: an import from an old app, live or from its
+// backup, takes a 2000-byte release group pattern; a longer one, or a
+// 1001-byte title pattern, is left out with its length and the limit.
+func TestImportPatternLimits(t *testing.T) {
+	prof := Profile{ID: 7, Name: "HD", UpgradeAllowed: true, Qualities: []string{"WEBDL-1080p"}, CutoffQualities: []string{"WEBDL-1080p"},
+		Scores: map[string]int{"Tier": 50}}
+	for _, c := range []struct {
+		kind string
+		n    int
+		skip string
+	}{
+		{"ReleaseGroupSpecification", 1000, ""},
+		{"ReleaseGroupSpecification", 1001, ""},
+		{"ReleaseGroupSpecification", 2000, ""},
+		{"ReleaseGroupSpecification", 2001, "a 2001-byte release group pattern (the limit is 2000)"},
+		{"ReleaseTitleSpecification", 1000, ""},
+		{"ReleaseTitleSpecification", 1001, "a 1001-byte release title pattern (the limit is 1000)"},
+		{"ReleaseTitleSpecification", 2000, "a 2000-byte release title pattern (the limit is 1000)"},
+		{"ReleaseTitleSpecification", 2001, "a 2001-byte release title pattern (the limit is 1000)"},
+	} {
+		value := strings.Repeat("a", c.n)
+		backup := specItem(map[string]any{"type": c.kind, "body": map[string]any{"name": "tier", "value": value}})
+		for _, item := range []map[string]any{{"name": "tier", "kind": c.kind, "value.value": value}, backup} {
+			rp := planRules(t, Radarr, prof, Named{ID: 1, Name: "Tier", Items: []map[string]any{item}})
+			if c.skip == "" {
+				if len(rp.Traits) != 1 || rp.Traits[0].Specs[0].Value != value {
+					t.Errorf("%s of %d bytes: traits %+v skipped %+v", c.kind, c.n, rp.Traits, rp.Skipped)
+				}
+				continue
+			}
+			want := "it tests " + c.skip + ", which HolyArrs cannot test"
+			if len(rp.Traits) != 0 || len(rp.Skipped) != 1 || rp.Skipped[0].Reason != want {
+				t.Errorf("%s of %d bytes: traits %d skipped %+v, want %q", c.kind, c.n, len(rp.Traits), rp.Skipped, want)
+			}
+		}
+	}
+}
