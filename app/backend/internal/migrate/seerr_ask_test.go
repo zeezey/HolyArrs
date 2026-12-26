@@ -20,6 +20,7 @@ func TestSeerrSplitAskPermission(t *testing.T) {
 		{"whole and a half", []string{"REQUEST", "REQUEST_MOVIE"}, true, ""},
 		{"movies only", []string{"REQUEST_MOVIE"}, false, "REQUEST_MOVIE"},
 		{"shows only", []string{"REQUEST_TV"}, false, "REQUEST_TV"},
+		{"admin who comes over as a member", []string{"ADMIN"}, true, ""},
 		{"none", nil, false, ""},
 	} {
 		p := BuildPlan([]Input{{ID: 1, Snap: &Snapshot{Kind: Seerr, Users: []User{{SourceID: 5, Name: "Bo", Permissions: c.has}}}}}, Choices{})
@@ -30,5 +31,9 @@ func TestSeerrSplitAskPermission(t *testing.T) {
 		if ok != (c.listed != "") || ok && !strings.Contains(n.What, c.listed) {
 			t.Errorf("%s: listed %+v", c.name, n)
 		}
+	}
+	p := BuildPlan([]Input{{ID: 1, Snap: &Snapshot{Kind: Seerr, Users: []User{{SourceID: 1, Name: "Al", Owner: true}}}}}, Choices{})
+	if al := item(t, p, GroupPeople, "person:seerr:1").Person; al.Role != "member" || !slices.Contains(al.Perms, "ask") {
+		t.Errorf("the old owner without This is me: %+v", al)
 	}
 }
