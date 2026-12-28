@@ -3,7 +3,6 @@ package library
 import (
 	"cmp"
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -717,62 +716,11 @@ func (s *Service) adoptAlbums(ctx context.Context, lf mediafiles.LibraryFolder, 
 			tracks = append(tracks, tr)
 		}
 		files, _ := mapTrackFiles(lf.Path, d.files, tracks, ns)
-		existing, _ := mediafiles.KnownPaths(ctx, s.Store.Read(), v.ID) // on an error every format is read
-		formats := make(map[string]string, len(files))
-		for _, f := range files {
-			if f.slot != 0 && !existing[f.Path] {
-				formats[f.Path] = adoptedFormat(filepath.Join(lf.Path, filepath.FromSlash(f.Path)), strings.ToLower(path.Ext(f.Path)))
-			}
-		}
-		adopted := 0
-		err = s.Store.Write(ctx, func(tx *sql.Tx) error {
-			for _, f := range files {
-				if f.slot == 0 {
-					a.Unknown = append(a.Unknown, f.Path+": "+f.Why)
-					continue
-				}
-				var exists int
-				if err := tx.QueryRow("SELECT count(*) FROM files WHERE version_id = ? AND relative_path = ? AND state != 'gone'", v.ID, f.Path).Scan(&exists); err != nil {
-					return err
-				}
-				if exists > 0 {
-					continue
-				}
-				ext := strings.ToLower(path.Ext(f.Path))
-				format := formats[f.Path]
-				if format == "" {
-					format = adoptedFormat(filepath.Join(lf.Path, filepath.FromSlash(f.Path)), ext)
-				}
-				release := d.name + " [" + format + "]"
-				file := &mediafiles.File{SlotIDs: []int64{f.slot}, VersionID: v.ID, RelativePath: f.Path, Size: f.Size, AddedAt: s.now(),
-					Quality: mediafiles.Quality{Source: strings.TrimPrefix(ext, ".")}, Languages: []string{}, MediaInfo: map[string]any{},
-					ReleaseName: &release, Origin: "adopted", PlacedBy: "none", Role: "main", State: "present"}
-				fileID, err := mediafiles.InsertFoundTx(ctx, tx, lf.ID, file, by)
-				if err != nil {
-					return err
-				}
-				ge := mediafiles.ReachesGoodEnough(release, pr.Body)
-				state, why := mediafiles.SlotInLibrary, "adopted from "+a.FolderName
-				if !ge && v.KeepUpToDate && t.KeepUpToDate {
-					state, why = mediafiles.SlotBetterWanted, "adopted below good enough, so a better copy is sought"
-				}
-				if _, err := tx.Exec(`UPDATE slots SET file_id = ?, good_enough = ?, state = ?, last_reason = ?, held_release_id = NULL WHERE id = ? AND state != 'removed'`,
-					fileID, ge, string(state), why, f.slot); err != nil {
-					return err
-				}
-				adopted++
-			}
-			return nil
-		})
-		if err != nil {
+		if err := s.recordAlbumFiles(ctx, lf, t, v, pr, a, d.name, files, by); err != nil {
 			return err
 		}
-		a.Adopted += adopted
-		if adopted > 0 {
-			a.Albums++
-		}
 	}
-	return nil
+	return s.countLinked(ctx, lf, v, a)
 }
 
 // recordFoundTracks records unknown audio files in an artist's folder as

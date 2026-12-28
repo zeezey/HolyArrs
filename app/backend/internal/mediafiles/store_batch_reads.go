@@ -32,24 +32,6 @@ func EmptySlotIDs(ctx context.Context, db *sql.DB, versionID int64) (map[int64]b
 	return empty, rows.Err()
 }
 
-// KnownPaths returns the paths a Version already has a File row for, other than gone ones.
-func KnownPaths(ctx context.Context, db *sql.DB, versionID int64) (map[string]bool, error) {
-	rows, err := db.QueryContext(ctx, "SELECT relative_path FROM files WHERE version_id = ? AND state != 'gone'", versionID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	known := map[string]bool{}
-	for rows.Next() {
-		var rel string
-		if err := rows.Scan(&rel); err != nil {
-			return nil, err
-		}
-		known[rel] = true
-	}
-	return known, rows.Err()
-}
-
 // MainFilesOf reads the Versions of these Titles, every Library folder and
 // the present main Files of those Versions in id order, three reads in all.
 func MainFilesOf(ctx context.Context, q database.Lister, titleIDs []int64) ([]Version, []LibraryFolder, []File, error) {

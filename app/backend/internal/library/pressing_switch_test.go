@@ -263,4 +263,15 @@ func TestMusicImportJobsMoveNoFile(t *testing.T) {
 	if moved != 0 || !slices.Equal(got, want) {
 		t.Fatalf("moved %d files: %q", moved, got)
 	}
+	// Tracks 1 and 2 of each album are on the Pressing picked: that is what
+	// the Library holds and what the import says.
+	var said string
+	if err := s.ReadEvents().QueryRow("SELECT json_extract(data, '$.files') || ' in ' || json_extract(data, '$.albums') FROM events WHERE kind = ? AND json_extract(data, '$.albums') IS NOT NULL",
+		domain.EventAdopted).Scan(&said); err != nil {
+		t.Fatal(err)
+	}
+	linked := raceString(t, s, "SELECT count(*) FROM slots WHERE file_id IS NOT NULL")
+	if said != "20 in 10" || linked != "20" {
+		t.Fatalf("said %s, linked %s", said, linked)
+	}
 }
